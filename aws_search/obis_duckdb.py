@@ -19,6 +19,7 @@ def get_con():
         con = duckdb.connect()
 
         try:
+            con.execute("INSTALL httpfs;")
             con.execute("LOAD httpfs;")
             con.execute("SET enable_object_cache = true;")
             con.execute("SET disable_parquet_prefetching = true;")
