@@ -40,7 +40,7 @@ def summarize_obis_data(species_name, resumed_info):
     """
 
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         messages=[
             {
                 "role": "system",

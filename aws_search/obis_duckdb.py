@@ -1,4 +1,3 @@
-
 import concurrent.futures
 import logging
 import random
@@ -11,20 +10,23 @@ import pandas as pd
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Instalar extensión una sola vez al cargar el módulo
+_init_con = duckdb.connect()
+_init_con.execute("INSTALL httpfs;")
+_init_con.close()
+
 thread_local = threading.local()
 
 
 def get_con():
     if not hasattr(thread_local, "con"):
         con = duckdb.connect()
-
         try:
-            con.execute("INSTALL httpfs;")
             con.execute("LOAD httpfs;")
+            con.execute("SET s3_region = 'us-east-1';")
+            con.execute("SET http_keep_alive = true;")
             con.execute("SET enable_object_cache = true;")
-            con.execute("SET disable_parquet_prefetching = true;")
-
-            con.execute("SET threads = 2;")
+            con.execute("SET threads = 1;")
         except Exception:
             con.close()
             logger.exception("Failed to initialize DuckDB/httpfs")
@@ -37,8 +39,9 @@ def get_con():
 
 def query_obis_dataset(dataset_id, aphia_id, limit_per_dataset):
     con = get_con()
-    s3_path = (
-        "s3://obis-open-data/occurrence/"
+    # HTTPS directo evita overhead de descubrimiento de bucket S3
+    parquet_url = (
+        "https://amazonaws.com"
         f"{dataset_id}.parquet"
     )
 
@@ -60,7 +63,7 @@ def query_obis_dataset(dataset_id, aphia_id, limit_per_dataset):
     try:
         df = con.execute(
             query,
-            [s3_path, int(aphia_id), int(limit_per_dataset)],
+            [parquet_url, int(aphia_id), int(limit_per_dataset)],
         ).fetchdf()
 
         logger.info(
@@ -69,14 +72,10 @@ def query_obis_dataset(dataset_id, aphia_id, limit_per_dataset):
             len(df),
             time.perf_counter() - start,
         )
-
         return df
 
     except Exception:
-        logger.exception(
-            "DuckDB query failed for dataset %s",
-            dataset_id,
-        )
+        logger.exception("DuckDB query failed for dataset %s", dataset_id)
         raise
 
 
@@ -85,18 +84,15 @@ def search_obis_species_parallel(
     aphia_id,
     limit_per_dataset,
     sample_size,
-    max_workers=3,
+    max_workers=8,
 ):
     if len(dataset_ids) > sample_size:
         dataset_ids = random.sample(dataset_ids, sample_size)
 
     results = []
+    workers = max(1, min(int(max_workers), 10))
 
-    workers = max(1, min(int(max_workers), 3))
-
-    with concurrent.futures.ThreadPoolExecutor(
-        max_workers=workers
-    ) as executor:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as executor:
         futures = {
             executor.submit(
                 query_obis_dataset,
@@ -109,8 +105,6 @@ def search_obis_species_parallel(
 
         for future in concurrent.futures.as_completed(futures):
             dataset_id = futures[future]
-
-            # No ocultar fallos: registrar el dataset que falla.
             df = future.result()
 
             if not df.empty:

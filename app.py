@@ -394,7 +394,7 @@ if "analysis_result" in st.session_state:
     if "chat_agent" not in st.session_state:
         st.session_state["chat_agent"] = ChatAgent(
             api_key=st.secrets["OPENAI_API_KEY"],  # si usas secrets
-            model="gpt-4o-mini"
+            model="gpt-6-luna"
         )
     agent = st.session_state["chat_agent"]
 

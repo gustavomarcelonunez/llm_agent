@@ -71,7 +71,7 @@ Por favor, entrega un resumen estructurado en idioma inglés con los siguientes 
     # ==============================
     try:
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model="gpt-6-luna",
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
