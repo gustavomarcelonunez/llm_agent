@@ -1,9 +1,8 @@
-
 import time
 
 from api_search.obis_api import obis_search
 from api_search.worms_api import worms_search
-from aws_search.obis_duckdb import search_obis_species_parallel
+from aws_search.obis_duckdb import search_obis_species
 
 from utils.meow_ecoregions import assign_meow_ecoregion
 from utils.save_regional_summaries import save_regional_summaries
@@ -68,8 +67,8 @@ def run_pipeline(
 
         return result
 
-    # Conservamos la configuración actual de concurrencia.
-    max_workers = 3
+    # Se mantiene la concurrencia para los agentes regionales.
+    regional_max_workers = 3
 
     # 1. Validación del taxón en WoRMS.
     worms_stage = PIPELINE_STAGES[0]
@@ -79,7 +78,6 @@ def run_pipeline(
     )
 
     if taxon_info.get("status") != "ok":
-        # WoRMS respondió, pero no pudo validar el taxón.
         emit_progress(worms_stage, "error")
 
         return {
@@ -100,15 +98,14 @@ def run_pipeline(
         lambda: obis_search(taxon_id),
     )
 
-    # 3. Recuperación de ocurrencias desde S3.
+    # 3. Recuperación secuencial de ocurrencias desde S3.
     df = run_stage(
         PIPELINE_STAGES[2],
-        lambda: search_obis_species_parallel(
+        lambda: search_obis_species(
             dataset_ids=datasets,
             aphia_id=taxon_id,
             limit_per_dataset=limit_per_dataset,
             sample_size=sample_size,
-            max_workers=max_workers,
         ),
     )
 
@@ -125,7 +122,7 @@ def run_pipeline(
             df_with_ecoregion,
             scientific_name,
             summarize_with_llm,
-            max_workers=max_workers,
+            max_workers=regional_max_workers,
         ),
     )
 

@@ -16,7 +16,7 @@ def worms_search(scientific_name):
     search_url = f"{base_url}/AphiaRecordsByName/{scientific_name}?like=false&marine_only=false"
 
     try:
-        r = requests.get(search_url, timeout=10)
+        r = requests.get(search_url, timeout=15)
 
         if r.status_code == 204 or not r.text.strip():
             return {
@@ -47,7 +47,7 @@ def worms_search(scientific_name):
         try:
             val_url = f"{base_url}/AphiaRecordByAphiaID/{valid_aphia}"
             time.sleep(0.2)
-            rv = requests.get(val_url, timeout=10)
+            rv = requests.get(val_url, timeout=15)
             if rv.status_code == 200:
                 valid_record = rv.json()
         except:
